@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MAC-Calc — 吸入麻酔薬年齢補正MAC</title>
+<style>
+:root {
+  --bg: #0d0d0f;
+  --surface: #1a1a20;
+  --surface2: #22222a;
+  --border: #2e2e38;
+  --text: #f0f0f5;
+  --text-muted: #8888a0;
+  --accent: #22d3c8;
+  --accent-dim: #19a89f;
+  --result-bg: #0f2420;
+  --result-border: #22d3c8;
+  --warn-red-bg: #2a0f0f;
+  --warn-red-border: #ef4444;
+  --warn-red-text: #fca5a5;
+  --warn-yellow-bg: #2a2008;
+  --warn-yellow-border: #f59e0b;
+  --warn-yellow-text: #fcd34d;
+  --warn-orange-bg: #2a1708;
+  --warn-orange-border: #f97316;
+  --warn-orange-text: #fdba74;
+  --err-text: #f87171;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); min-height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 0 80px 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+/* ── Header ── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+.header-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.header h1 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.3px;
+}
+.header-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.2px;
+}
+.btn-clear {
+  padding: 10px 16px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 64px;
+  transition: border-color 0.15s, color 0.15s;
+}
+.btn-clear:hover { border-color: var(--warn-red-border); color: var(--warn-red-text); }
+
+/* ── Card ── */
+.card {
+  margin: 12px 16px 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.card-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+/* ── Form rows ── */
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.row:last-child { margin-bottom: 0; }
+.field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.field input[type="number"],
+.field select {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 16px;
+  min-height: 44px;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: border-color 0.15s;
+}
+.field input[type="number"]:focus,
+.field select:focus { border-color: var(--accent); }
+.field input[type="number"].error-input { border-color: var(--warn-red-border); }
+.field select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238888a0' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+
+/* ── N2O Slider ── */
+.n2o-row { display: flex; flex-direction: column; gap: 6px; }
+.n2o-header { display: flex; justify-content: space-between; align-items: center; }
+.n2o-header label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.n2o-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 40px;
+  text-align: right;
+}
+input[type="range"] {
+  width: 100%;
+  height: 44px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-top: -9px;
+  box-shadow: 0 0 0 3px rgba(34,211,200,0.15);
+}
+input[type="range"]:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(34,211,200,0.3);
+}
+.n2o-hint { font-size: 11px; color: var(--text-muted); }
+
+/* ── Banners ── */
+.banner {
+  margin: 12px 16px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  display: none;
+  align-items: flex-start;
+  gap: 8px;
+}
+.banner.visible { display: flex; }
+.banner-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.banner-text { flex: 1; }
+.banner-text strong { display: block; margin-bottom: 2px; }
+.banner-red { background: var(--warn-red-bg); border: 1px solid var(--warn-red-border); color: var(--warn-red-text); }
+.banner-yellow { background: var(--warn-yellow-bg); border: 1px solid var(--warn-yellow-border); color: var(--warn-yellow-text); }
+
+/* ── Section header ── */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.section-head h2 {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--accent);
+}
+.section-head .dir-badge {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ── Inline warning inside section ── */
+.inline-warn {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  display: none;
+  margin-bottom: 10px;
+}
+.inline-warn.visible { display: block; }
+.inline-warn.warn-orange { background: var(--warn-orange-bg); border: 1px solid var(--warn-orange-border); color: var(--warn-orange-text); }
+.inline-warn.warn-red { background: var(--warn-red-bg); border: 1px solid var(--warn-red-border); color: var(--warn-red-text); }
+.inline-warn.warn-yellow { background: var(--warn-yellow-bg); border: 1px solid var(--warn-yellow-border); color: var(--warn-yellow-text); }
+
+/* ── Result display ── */
+.result-box {
+  background: var(--result-bg);
+  border: 1px solid var(--result-border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-top: 12px;
+}
+.result-box.dimmed {
+  opacity: 0.55;
+  border-color: var(--border);
+  background: var(--surface2);
+  position: relative;
+}
+.result-box.dimmed::after {
+  content: "参考値";
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 4px 0;
+}
+.result-row + .result-row {
+  border-top: 1px solid rgba(255,255,255,0.06);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+.result-label { font-size: 12px; color: var(--text-muted); }
+.result-val {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+.result-val .unit {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+.result-sub {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.result-empty { font-size: 14px; color: var(--text-muted); text-align: center; padding: 8px 0; }
+.err-msg { font-size: 12px; color: var(--err-text); margin-top: 4px; display: block; }
+
+/* ── Footer ── */
+.footer {
+  margin: 20px 16px 0;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.footer strong { color: var(--text); font-size: 12px; display: block; margin-bottom: 4px; }
+
+/* ── Responsive ── */
+@media (max-width: 375px) {
+  .card { margin: 10px 10px 0; padding: 14px 12px; }
+  .banner { margin: 10px 10px 0; }
+  .footer { margin: 16px 10px 0; }
+  .result-val { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<div class="header">
+  <div class="header-title">
+    <h1>MAC-Calc</h1>
+    <span class="header-sub">吸入麻酔薬 年齢補正MAC計算</span>
+  </div>
+  <button class="btn-clear" id="btn-clear" aria-label="データをクリア">クリア</button>
+</div>
+
+<!-- ── Shared Inputs ── -->
+<div class="card">
+  <div class="card-label">患者情報・薬剤設定</div>
+
+  <div class="row">
+    <div class="field">
+      <label for="age-input">患者年齢</label>
+      <input type="number" id="age-input" min="0" max="120" step="0.1"
+             placeholder="歳" inputmode="decimal" autocomplete="off">
+      <span class="err-msg" id="age-err" style="display:none;"></span>
+    </div>
+    <div class="field">
+      <label for="agent-select">薬剤</label>
+      <select id="agent-select">
+        <option value="sevo">セボフルラン (Sevo)</option>
+        <option value="des">デスフルラン (Des)</option>
+        <option value="iso">イソフルラン (Iso)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="n2o-row">
+    <div class="n2o-header">
+      <label for="n2o-slider">N<sub>2</sub>O 投与量</label>
+      <span class="n2o-val"><span id="n2o-display">0</span> %</span>
+    </div>
+    <input type="range" id="n2o-slider" min="0" max="70" step="1" value="0"
+           aria-label="N2O投与量(%)">
+    <span class="n2o-hint">0 = N₂O非使用 / 最大70%（低酸素リスク回避）</span>
+  </div>
+</div>
+
+<!-- ── Banners ── -->
+<div class="banner banner-red" id="banner-under1" role="alert">
+  <span class="banner-icon">⚠️</span>
+  <div class="banner-text">
+    <strong>1歳未満 — 本式の有効範囲外</strong>
+    Nickalls &amp; Mapleson式は1歳以上の患者を対象とします。計算値は参考値として表示します。
+  </div>
+</div>
+
+<div class="banner banner-yellow" id="banner-peds" role="alert">
+  <span class="banner-icon">🟡</span>
+  <div class="banner-text">
+    <strong>小児モード（1〜11歳）</strong>
+    施設プロトコルおよびローカルガイドラインを確認してください。
+  </div>
+</div>
+
+<div class="banner banner-red" id="banner-elderly" role="alert">
+  <span class="banner-icon">⚠️</span>
+  <div class="banner-text">
+    <strong>高齢者（75歳以上）— 過鎮静・低血圧に注意</strong>
+    MAC必要量が低下しています。モニタリング強化を推奨します。
+  </div>
+</div>
+
+<div class="banner banner-red" id="banner-over100" role="alert">
+  <span class="banner-icon">⚠️</span>
+  <div class="banner-text">
+    <strong>100歳超 — 本式の有効範囲外</strong>
+    計算値は参考値として表示します。
+  </div>
+</div>
+
+<!-- ── FORWARD Section ── -->
+<div class="card">
+  <div class="section-head">
+    <h2>FORWARD</h2>
+    <span class="dir-badge">目標MAC → 必要end-tidal濃度</span>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="target-mac">目標MAC倍数</label>
+      <input type="number" id="target-mac" min="0.1" max="3" step="0.1"
+             value="1.0" placeholder="1.0" inputmode="decimal" autocomplete="off">
+      <span class="err-msg" id="target-mac-err" style="display:none;"></span>
+    </div>
+  </div>
+
+  <div class="inline-warn" id="fw-warn-n2o-covers"></div>
+  <div class="inline-warn" id="fw-warn-target-high"></div>
+
+  <div class="result-box" id="fw-result-box">
+    <div class="result-row">
+      <span class="result-label">揮発麻酔薬 目標 end-tidal</span>
+      <span class="result-val" id="fw-et">—<span class="unit">%</span></span>
+    </div>
+    <div class="result-row">
+      <span class="result-label">年齢補正後MAC（<span id="fw-age-label">—</span>歳）</span>
+      <span class="result-sub" id="fw-mac-aged">— %</span>
+    </div>
+    <div class="result-row" id="fw-n2o-row" style="display:none;">
+      <span class="result-label">N₂O寄与</span>
+      <span class="result-sub" id="fw-n2o-contrib">— MAC</span>
+    </div>
+  </div>
+  <p class="err-msg" id="fw-age-err" style="display:none; margin-top:6px;"></p>
+</div>
+
+<!-- ── REVERSE Section ── -->
+<div class="card">
+  <div class="section-head">
+    <h2>REVERSE</h2>
+    <span class="dir-badge">測定end-tidal → 現在MAC倍数</span>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="measured-et">現在 end-tidal 濃度</label>
+      <input type="number" id="measured-et" min="0" max="25" step="0.1"
+             placeholder="例: 2.0" inputmode="decimal" autocomplete="off">
+      <span class="err-msg" id="measured-et-err" style="display:none;"></span>
+    </div>
+  </div>
+
+  <div class="inline-warn" id="rv-warn-et-high"></div>
+
+  <div class="result-box" id="rv-result-box">
+    <div id="rv-empty" class="result-empty">end-tidal濃度を入力してください</div>
+    <div id="rv-data" style="display:none;">
+      <div class="result-row">
+        <span class="result-label">揮発麻酔薬 MAC倍数</span>
+        <span class="result-val" id="rv-volatile-mac">—<span class="unit">MAC</span></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">N₂O込み 合計MAC倍数</span>
+        <span class="result-sub" id="rv-total-mac">— MAC</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">年齢補正後MAC（<span id="rv-age-label">—</span>歳）</span>
+        <span class="result-sub" id="rv-mac-aged">— %</span>
+      </div>
+      <div class="result-row" id="rv-n2o-row" style="display:none;">
+        <span class="result-label">N₂O寄与</span>
+        <span class="result-sub" id="rv-n2o-contrib">— MAC</span>
+      </div>
+    </div>
+  </div>
+  <p class="err-msg" id="rv-age-err" style="display:none; margin-top:6px;"></p>
+</div>
+
+<!-- ── Footer ── -->
+<div class="footer">
+  <strong>免責事項</strong>
+  本ツールは臨床判断を補助するものです。MAC値は患者の状態・使用薬剤・モニタリング値と合わせて麻酔科医が判断してください。
+  本計算はNickalls &amp; Mapleson (2003) BJA 93:288-295に基づきます。
+</div>
+
+<script>
+// ── Constants ──
+const MAC40 = { sevo: 2.05, des: 6.0, iso: 1.17 };
+const MAC40_N2O = 105.0;
+const B = 0.00269;
+
+// et-tidal clinical upper limits per agent
+const ET_MAX = { sevo: 8, des: 20, iso: 5 };
+
+// ── Calculation functions ──
+function macAge(agent, age) {
+  if (!MAC40[agent]) return 0;
+  return MAC40[agent] * Math.pow(10, -B * (age - 40));
+}
+
+function macN2OAge(age) {
+  return MAC40_N2O * Math.pow(10, -B * (age - 40));
+}
+
+function forwardCalc(agent, age, targetMACmult, n2oPercent) {
+  const macAgeVal = macAge(agent, age);
+  const macN2O = macN2OAge(age);
+  const n2oContrib = n2oPercent > 0 ? n2oPercent / macN2O : 0;
+  const volatileMAC = Math.max(0, targetMACmult - n2oContrib);
+  const volatileEtPercent = volatileMAC * macAgeVal;
+  return { macAgeVal, volatileEtPercent, n2oContrib, volatileMAC, n2oCoversFull: n2oContrib >= targetMACmult };
+}
+
+function reverseCalc(agent, age, measuredEt, n2oPercent) {
+  const macAgeVal = macAge(agent, age);
+  const macN2O = macN2OAge(age);
+  const volatileMACfraction = measuredEt / macAgeVal;
+  const n2oContrib = n2oPercent > 0 ? n2oPercent / macN2O : 0;
+  const totalMAC = volatileMACfraction + n2oContrib;
+  return { macAgeVal, volatileMACfraction, n2oContrib, totalMAC };
+}
+
+// ── localStorage helpers ──
+function saveState(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch(e) {}
+}
+function loadState(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    if (v === null) return fallback;
+    return JSON.parse(v) ?? fallback;
+  } catch(e) { return fallback; }
+}
+
+// ── DOM refs ──
+const ageInput     = document.getElementById('age-input');
+const agentSelect  = document.getElementById('agent-select');
+const n2oSlider    = document.getElementById('n2o-slider');
+const n2oDisplay   = document.getElementById('n2o-display');
+const targetMacIn  = document.getElementById('target-mac');
+const measuredEtIn = document.getElementById('measured-et');
+
+const bannerUnder1  = document.getElementById('banner-under1');
+const bannerPeds    = document.getElementById('banner-peds');
+const bannerElderly = document.getElementById('banner-elderly');
+const bannerOver100 = document.getElementById('banner-over100');
+
+const fwResultBox  = document.getElementById('fw-result-box');
+const fwEt         = document.getElementById('fw-et');
+const fwMacAged    = document.getElementById('fw-mac-aged');
+const fwAgeLabel   = document.getElementById('fw-age-label');
+const fwN2oRow     = document.getElementById('fw-n2o-row');
+const fwN2oContrib = document.getElementById('fw-n2o-contrib');
+const fwAgeErr     = document.getElementById('fw-age-err');
+const fwWarnN2o    = document.getElementById('fw-warn-n2o-covers');
+const fwWarnHigh   = document.getElementById('fw-warn-target-high');
+const targetMacErr = document.getElementById('target-mac-err');
+
+const rvResultBox   = document.getElementById('rv-result-box');
+const rvEmpty       = document.getElementById('rv-empty');
+const rvData        = document.getElementById('rv-data');
+const rvVolatileMac = document.getElementById('rv-volatile-mac');
+const rvTotalMac    = document.getElementById('rv-total-mac');
+const rvMacAged     = document.getElementById('rv-mac-aged');
+const rvAgeLabel    = document.getElementById('rv-age-label');
+const rvN2oRow      = document.getElementById('rv-n2o-row');
+const rvN2oContrib  = document.getElementById('rv-n2o-contrib');
+const rvAgeErr      = document.getElementById('rv-age-err');
+const rvWarnHigh    = document.getElementById('rv-warn-et-high');
+const measuredEtErr = document.getElementById('measured-et-err');
+
+// ── Banner logic ──
+function updateBanners(age) {
+  const isUnder1  = age !== null && age < 1;
+  const isPeds    = age !== null && age >= 1 && age < 12;
+  const isElderly = age !== null && age >= 75 && age <= 100;
+  const isOver100 = age !== null && age > 100;
+
+  bannerUnder1.classList.toggle('visible', isUnder1);
+  bannerPeds.classList.toggle('visible', isPeds);
+  bannerElderly.classList.toggle('visible', isElderly);
+  bannerOver100.classList.toggle('visible', isOver100);
+
+  return isUnder1 || isOver100; // dimmed
+}
+
+// ── Format helpers ──
+function fmt2(n) { return Number(n.toFixed(2)); }
+function fmtMAC(n) { return n.toFixed(3); }
+
+function showWarn(el, msg, cls) {
+  el.textContent = msg;
+  el.className = 'inline-warn visible ' + cls;
+}
+function hideWarn(el) {
+  el.className = 'inline-warn';
+  el.textContent = '';
+}
+
+// ── Main compute ──
+function compute() {
+  const ageRaw   = ageInput.value.trim();
+  const agent    = agentSelect.value;
+  const n2o      = parseFloat(n2oSlider.value) || 0;
+  const tMacRaw  = targetMacIn.value.trim();
+  const etRaw    = measuredEtIn.value.trim();
+
+  // ── Age validation ──
+  document.getElementById('age-err').style.display = 'none';
+  let age = null;
+  if (ageRaw === '' || ageRaw === '0') {
+    fwAgeErr.textContent = '年齢を入力してください';
+    fwAgeErr.style.display = 'block';
+    rvAgeErr.textContent = '年齢を入力してください';
+    rvAgeErr.style.display = 'block';
+    updateBanners(null);
+    resetForward();
+    resetReverse();
+    return;
+  } else {
+    age = parseFloat(ageRaw);
+    fwAgeErr.style.display = 'none';
+    rvAgeErr.style.display = 'none';
+  }
+
+  const dimmed = updateBanners(age);
+
+  // ── N2O display ──
+  n2oDisplay.textContent = n2o;
+
+  // ── FORWARD ──
+  let tMac = parseFloat(tMacRaw);
+  targetMacErr.style.display = 'none';
+  hideWarn(fwWarnN2o);
+  hideWarn(fwWarnHigh);
+
+  if (isNaN(tMac) || tMacRaw === '') {
+    tMac = 1.0;
+    targetMacIn.value = '1.0';
+  }
+  if (tMac <= 0) {
+    targetMacErr.textContent = '0より大きい値を入力してください';
+    targetMacErr.style.display = 'block';
+    resetForwardResult();
+  } else {
+    if (tMac > 2.0) {
+      showWarn(fwWarnHigh, '通常の臨床範囲（0.5〜1.5 MAC）を超えています', 'warn-orange');
+    }
+
+    const fw = forwardCalc(agent, age, tMac, n2o);
+    fwAgeLabel.textContent = fmt2(age);
+    fwMacAged.textContent = fw.macAgeVal.toFixed(3) + ' %';
+    fwResultBox.classList.toggle('dimmed', dimmed);
+
+    if (fw.n2oCoversFull) {
+      showWarn(fwWarnN2o, 'N₂O単独で目標MAC達成可能 — 揮発麻酔薬目標 = 0%', 'warn-yellow');
+      fwEt.innerHTML = '0.00<span class="unit">%</span>';
+    } else {
+      fwEt.innerHTML = fw.volatileEtPercent.toFixed(2) + '<span class="unit">%</span>';
+    }
+
+    if (n2o > 0) {
+      fwN2oRow.style.display = 'flex';
+      fwN2oContrib.textContent = fmtMAC(fw.n2oContrib) + ' MAC';
+    } else {
+      fwN2oRow.style.display = 'none';
+    }
+  }
+
+  // ── REVERSE ──
+  hideWarn(rvWarnHigh);
+  measuredEtErr.style.display = 'none';
+
+  if (etRaw === '') {
+    rvEmpty.style.display = 'block';
+    rvData.style.display = 'none';
+    rvResultBox.classList.remove('dimmed');
+  } else {
+    const et = parseFloat(etRaw);
+    if (isNaN(et) || et < 0) {
+      measuredEtErr.textContent = '0以上の値を入力してください';
+      measuredEtErr.style.display = 'block';
+      rvEmpty.style.display = 'block';
+      rvData.style.display = 'none';
+    } else {
+      // Check clinical upper limit
+      const agentMax = ET_MAX[agent] || 25;
+      if (et > agentMax) {
+        showWarn(rvWarnHigh,
+          '通常臨床上限（' + agentMax + '%）を超えています — 参考値として表示します',
+          'warn-orange');
+      }
+
+      const rv = reverseCalc(agent, age, et, n2o);
+      rvResultBox.classList.toggle('dimmed', dimmed);
+      rvEmpty.style.display = 'none';
+      rvData.style.display = 'block';
+
+      rvAgeLabel.textContent = fmt2(age);
+      rvMacAged.textContent = rv.macAgeVal.toFixed(3) + ' %';
+      rvVolatileMac.innerHTML = fmtMAC(rv.volatileMACfraction) + '<span class="unit">MAC</span>';
+      rvTotalMac.textContent = fmtMAC(rv.totalMAC) + ' MAC';
+
+      if (n2o > 0) {
+        rvN2oRow.style.display = 'flex';
+        rvN2oContrib.textContent = fmtMAC(rv.n2oContrib) + ' MAC';
+      } else {
+        rvN2oRow.style.display = 'none';
+      }
+    }
+  }
+
+  // ── Save state ──
+  saveState('maccalc_agent', agent);
+  saveState('maccalc_n2o', n2o);
+  saveState('maccalc_target_mac', tMacRaw);
+  saveState('maccalc_reverse_et', etRaw);
+}
+
+function resetForward() {
+  fwEt.innerHTML = '—<span class="unit">%</span>';
+  fwMacAged.textContent = '— %';
+  fwAgeLabel.textContent = '—';
+  fwN2oRow.style.display = 'none';
+  fwResultBox.classList.remove('dimmed');
+  hideWarn(fwWarnN2o);
+  hideWarn(fwWarnHigh);
+}
+
+function resetForwardResult() {
+  fwEt.innerHTML = '—<span class="unit">%</span>';
+  fwN2oRow.style.display = 'none';
+  hideWarn(fwWarnN2o);
+}
+
+function resetReverse() {
+  rvEmpty.style.display = 'block';
+  rvData.style.display = 'none';
+  rvResultBox.classList.remove('dimmed');
+  hideWarn(rvWarnHigh);
+}
+
+// ── Event listeners ──
+ageInput.addEventListener('input', compute);
+agentSelect.addEventListener('change', compute);
+n2oSlider.addEventListener('input', () => {
+  n2oDisplay.textContent = n2oSlider.value;
+  compute();
+});
+targetMacIn.addEventListener('input', compute);
+measuredEtIn.addEventListener('input', compute);
+
+// ── Clear button ──
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (!confirm('保存された設定をすべてクリアします。よろしいですか？')) return;
+  try { localStorage.removeItem('maccalc_agent'); } catch(e) {}
+  try { localStorage.removeItem('maccalc_n2o'); } catch(e) {}
+  try { localStorage.removeItem('maccalc_target_mac'); } catch(e) {}
+  try { localStorage.removeItem('maccalc_reverse_et'); } catch(e) {}
+  agentSelect.value = 'sevo';
+  n2oSlider.value = 0;
+  n2oDisplay.textContent = '0';
+  targetMacIn.value = '1.0';
+  measuredEtIn.value = '';
+  ageInput.value = '';
+  ageInput.classList.remove('error-input');
+  [bannerUnder1, bannerPeds, bannerElderly, bannerOver100].forEach(b => b.classList.remove('visible'));
+  resetForward();
+  resetReverse();
+  fwAgeErr.style.display = 'none';
+  rvAgeErr.style.display = 'none';
+  targetMacErr.style.display = 'none';
+  measuredEtErr.style.display = 'none';
+});
+
+// ── Load saved state ──
+(function loadSaved() {
+  agentSelect.value = loadState('maccalc_agent', 'sevo');
+  const n2oSaved = loadState('maccalc_n2o', 0);
+  n2oSlider.value = n2oSaved;
+  n2oDisplay.textContent = n2oSaved;
+  const tMacSaved = loadState('maccalc_target_mac', '1.0');
+  targetMacIn.value = tMacSaved !== '' ? tMacSaved : '1.0';
+  const etSaved = loadState('maccalc_reverse_et', '');
+  measuredEtIn.value = etSaved;
+  // Age not saved — always start fresh
+  compute();
+})();
+</script>
+
+</body>
+</html>
